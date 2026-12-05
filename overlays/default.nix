@@ -63,9 +63,33 @@ final: prev: {
   #networkmanager-vpnc = import ./networkmanager/plugins/vtnc final prev;
   #networkmanager-pptp = import ./networkmanager/plugins/pptp final prev;
 
-  discord = prev.discord.overrideAttrs (_: { src = builtins.fetchTarball {
-    url = "https://discord.com/api/download/stable?platform=linux&format=tar.gz";
-    sha256 = "sha256:09rqqs8jgr8c1sh7kiypzy0vz8kyw776zcql09rf14m3frzza1di";};
+  stremio-linux-shell = prev.stremio-linux-shell.overrideAttrs (old: rec {
+    version = "1.3.0";
+    src = prev.fetchFromGitHub {
+      owner = "Stremio";
+      repo = "stremio-linux-shell";
+      tag = "v${version}";
+      hash = "sha256-+LVpDLb5hhOvwluuywQXTm9IH79+bgOAsFd/oZZsdAg=";
+    };
+    patches = [];
+    postPatch = ''
+      substituteInPlace build.rs \
+        --replace-fail 'Path::new(env!("GETTEXT_DIR"))' 'Path::new("@out@/share/locale")' \
+        --replace-fail 'Path::new(env!("GSETTINGS_SCHEMA_DIR"))' 'Path::new("@out@/share/glib-2.0/schemas")'
+      substituteInPlace data/com.stremio.Stremio.service \
+        --replace-fail '/app/bin/stremio' '@out@/bin/stremio'
+      substituteInPlace data/stremio.sh \
+        --replace-fail '/app/libexec/stremio/stremio' '@out@/libexec/stremio/stremio'
+      substituteInPlace data/com.stremio.Stremio.service data/stremio.sh build.rs \
+        --subst-var out
+    '';
+    cargoDeps = prev.rustPlatform.fetchCargoVendor {
+      inherit src;
+      hash = "sha256-LA9nfAG4dROlfvjYvkyQZap5L/HVVq/Kvl/0D8NvNzI=";
+    };
+    meta = old.meta // {
+      changelog = "https://github.com/Stremio/stremio-linux-shell/releases/tag/v${version}";
+    };
   });
 
   #with import <nixpkgs> { };
